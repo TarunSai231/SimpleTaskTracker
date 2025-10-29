@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Task Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: #f0f2f5; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { color: #333; text-align: center; margin: 20px 0; }
+        .add-task { display: flex; margin-bottom: 20px; }
+        #taskInput { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 10px 20px; margin-left: 10px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #45a049; }
+        #taskList { list-style: none; }
+        .task { background: white; padding: 15px; margin: 10px 0; border-radius: 4px; display: flex; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .task.completed { text-decoration: line-through; color: #888; }
+        .task input[type="checkbox"] { margin-right: 15px; }
+        .task .delete { margin-left: auto; background: #f44336; }
+        .task .delete:hover { background: #d32f2f; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Simple Task Tracker</h1>
+        <div class="add-task">
+            <input type="text" id="taskInput" placeholder="Enter a new task..." onkeypress="if(event.key === 'Enter') addTask()">
+            <button onclick="addTask()">Add Task</button>
+        </div>
+        <ul id="taskList"></ul>
+    </div>
+    <script>
+        const API_URL = 'http://localhost:8000/api/tasks';
+        
+        // Load tasks when page loads
+        document.addEventListener('DOMContentLoaded', fetchTasks);
+        
+        // Fetch all tasks
+        async function fetchTasks() {
+            try {
+                const response = await fetch(API_URL);
+                const tasks = await response.json();
+                renderTasks(tasks);
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+        
+        // Add a new task
+        async function addTask() {
+            const input = document.getElementById('taskInput');
+            const title = input.value.trim();
+            
+            if (!title) return;
+            
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title, completed: false })
+                });
+                input.value = '';
+                fetchTasks();
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+        
+        // Toggle task completion
+        async function toggleTask(id, completed) {
+            try {
+                await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ completed: !completed })
+                });
+                fetchTasks();
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+        
+        // Delete a task
+        async function deleteTask(id) {
+            try {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                fetchTasks();
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+        
+        // Render tasks to the DOM
+        function renderTasks(tasks) {
+            const taskList = document.getElementById('taskList');
+            taskList.innerHTML = '';
+            
+            tasks.forEach(task => {
+                const li = document.createElement('li');
+                li.className = `task ${task.completed ? 'completed' : ''}`;
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = task.completed;
+                checkbox.onchange = () => toggleTask(task.id, task.completed);
+                
+                const text = document.createElement('span');
+                text.textContent = task.title;
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete';
+                deleteBtn.textContent = 'Delete';
+                deleteBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteTask(task.id);
+                };
+                
+                li.appendChild(checkbox);
+                li.appendChild(text);
+                li.appendChild(deleteBtn);
+                taskList.appendChild(li);
+            });
+        }
+    </script>
+</body>
+</html>
